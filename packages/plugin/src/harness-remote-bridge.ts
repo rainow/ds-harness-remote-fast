@@ -2,6 +2,7 @@ import { tmpFileRoot } from './tmp-file-root.js'
 import { WorkspaceDownloadPeer } from './workspace-download-peer.js'
 import { workspaceUploadMaxBytes } from './workspace-transfer-limits.js'
 import { compactHistory } from './compact-history.js'
+import { applyLiteMode, isLiteModeEnabled } from './lite-mode.js'
 import { randomUUID } from 'node:crypto'
 import { homedir } from 'node:os'
 import { lstat, realpath, stat } from 'node:fs/promises'
@@ -492,7 +493,7 @@ export class HarnessRemoteBridge {
       if (typeof args.ns !== 'string' || args.ns.length === 0) {
         throw new RpcError('INVALID_MESSAGE', 'Invalid settings mutation request.')
       }
-      if (args.ns === 'ds-harness-remote' || args.ns === 'dsh-remote') {
+      if (args.ns === 'ds-harness-remote-fast' || args.ns === 'ds-harness-remote' || args.ns === 'dsh-remote') {
         throw new RpcError('PERMISSION_DENIED', 'Remote access settings can only be changed locally on the Host.')
       }
       params = { ...params, payload: { args } }
@@ -1184,12 +1185,41 @@ export class HarnessRemoteBridge {
             }
           }
         }
-        const frame: HarnessRemoteFrameData = {
+        let frame: HarnessRemoteFrameData = {
           streamId,
           hasValue: true,
-          ...(value === undefined ? {} : { value: historyFollow && this.compactHistoryEnabled && isCompactSnapshot(value) ? compactHistory(value) : value }),
+          ...(value === undefined ? {} : { value: historyFollow && (this.compactHistoryEnabled || isLiteModeEnabled()) && isCompactSnapshot(value) ? compactHistory(value) : value }),
         }
-        if (encodeMessage(createEvent('harness.remote.frame', frame)).byteLength > MAX_SECURE_MESSAGE_BYTES) {
+        if (isLiteModeEnabled()) {
+          const shaped = applyLiteMode(frame) as HarnessRemoteFrameData | undefined
+          if (shaped === undefined) {
+            // Only unknown/cosmetic projections are dropped; log so a missing
+            // client update can be traced back to fast mode instead of guessed.
+            const layer = isJsonRecord(frame.value) ? frame.value : undefined
+            const bytes = layer === undefined ? 0 : Buffer.byteLength(JSON.stringify(layer.value ?? null))
+            this.logger?.debug('fast mode dropped projection frame', {
+              streamId,
+              key: typeof layer?.key === 'string' ? layer.key : 'unknown',
+              bytes,
+            })
+            continue
+          }
+          frame = shaped
+        }
+        const encoded = encodeMessage(createEvent('harness.remote.frame', frame))
+        const bytes = encoded.byteLength
+        // Peak-only telemetry: fast mode is usually visible here, and logging
+        // every small frame would drown the log.
+        if (bytes >= FRAME_DIAGNOSTIC_MIN_BYTES) {
+          const value = isJsonRecord(frame.value) ? frame.value : undefined
+          this.logger?.info('outbound frame', {
+            type: typeof value?.type === 'string' ? value.type : 'unknown',
+            bytes,
+            lite: isLiteModeEnabled(),
+            transferFrames,
+          })
+        }
+        if (bytes > MAX_SECURE_MESSAGE_BYTES) {
           if (!transferFrames) throw new Error('Oversized Harness Remote frame')
           await this.transferStreamFrame(frame, signal)
         } else {
@@ -1919,10 +1949,13 @@ function filterHarnessModelCatalog(value: unknown): unknown {
   }
 }
 
+/** Frames at or above this size are logged so an A/B run is measurable. */
+const FRAME_DIAGNOSTIC_MIN_BYTES = 256 * 1024
+
 function filterRemotePluginInventory(endpoint: string, result: TypertRpcResult): TypertRpcResult {
   if (!result.ok) return result
   const isRemote = (value: unknown): boolean => typeof value === 'string'
-    && /^(?:ds-harness-remote|dsh-remote|ds-remote)(?:\/|$)/.test(value)
+    && /^(?:ds-harness-remote-fast|ds-harness-remote|dsh-remote|ds-remote)(?:\/|$)/.test(value)
   const filterEntries = (entries: unknown[]): unknown[] => entries.filter(entry =>
     !isRecord(entry) || !isRemote(entry.moduleName))
   if (endpoint === 'pluginManager/listPlugins' && Array.isArray(result.value)) {
@@ -1999,7 +2032,7 @@ function isCompactSnapshot(value: unknown): boolean {
 /** Whether one official plugin-manager row belongs to this Remote plugin or its bundle. */
 function remoteOwnedBundleRow(row: Record<string, unknown>, plugin: boolean): boolean {
   const remoteModule = (value: unknown): boolean => typeof value === 'string'
-    && /^(?:ds-harness-remote|dsh-remote|ds-remote)(?:\/|$)/.test(value)
+    && /^(?:ds-harness-remote-fast|ds-harness-remote|dsh-remote|ds-remote)(?:\/|$)/.test(value)
   if (remoteModule(plugin ? row.moduleName : row.name)) return true
   return !plugin && (!Array.isArray(row.rows)
     || row.rows.some(value => !isRecord(value) || remoteModule(value.moduleName))

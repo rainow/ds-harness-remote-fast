@@ -240,6 +240,7 @@ function config(): ResolvedConfig {
     serverUrl: 'https://example.invalid',
     deviceName: 'Local Harness',
     forceRelay: false,
+    liteMode: true,
     rotatePinnedPeerKey: false,
     logLevel: 'error',
     reconnect: { enabled: true, initialDelayMs: 100, maxDelayMs: 1_000, jitter: 0 },

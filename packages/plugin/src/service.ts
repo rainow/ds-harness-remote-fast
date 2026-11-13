@@ -15,6 +15,8 @@ import { resolveSessionWorkspaceRoot, workspaceUploadRootResolver } from './work
 import { LoopbackHost } from './loopback-host.js'
 import { TerminalPolicy } from './terminal-policy.js'
 import { createEvent, REMOTE_SESSION_EVENTS_CAPABILITY, type RemoteWorkspaceTypeDescription } from '@ds-harness-remote/protocol'
+import { setLiteModeEnabled } from './lite-mode.js'
+import { setForceRelayEnabled } from './relay-preference.js'
 import { ConnectionController } from './connection-controller.js'
 import type { ResolvedConfig } from './config.js'
 import type { HostIdentity, IdentityStore } from './identity-store.js'
@@ -144,6 +146,8 @@ export class HostPluginRuntime {
     readArchivedSessionIds?: ReadArchivedSessionIds,
   ) {
     this.terminalEnabled = config.terminal.enabled
+    setLiteModeEnabled(config.liteMode === true)
+    setForceRelayEnabled(config.forceRelay === true)
     this.loopbackPorts = [...config.loopback.ports]
     for (const port of this.loopbackPorts) this.webServicePolicies.set(port, new AbortController())
     this.readArchivedSessionIds = () => (
