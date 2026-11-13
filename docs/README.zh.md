@@ -30,6 +30,31 @@
   <a href="https://trendshift.io/repositories/177732" target="_blank"><img src="https://trendshift.io/api/badge/repositories/177732" alt="liguobao%2Fds-harness-remote | Trendshift" style="width: 250px; height: 55px;" width="250" height="55"/></a>
 </p>
 
+## 这个仓库是社区 fork
+
+本仓库是 [liguobao/ds-harness-remote](https://github.com/liguobao/ds-harness-remote) 的社区 fork（`rainow/ds-harness-remote-fast`），只做**速度优化**与少量上游尚未合并的修复：减少不必要的投影与历史传输、补齐移动端看图所需的路径放行、修好精简历史里被吞掉的图片块与 UI 卡片元数据。
+
+**推荐没有遇到问题的用户直接使用官方原版**：功能齐全、发布更及时、社区支持也更好。只有当你遇到「大会话首屏很慢 / 手机端图片显示不出来 / 希望强制走中继」这类问题时，才需要本 fork。
+
+### 为什么继续维护这个 fork
+
+| 能力 | 上游原版（0.6.11） | 本 fork（0.6.11-fast.1） |
+| --- | --- | --- |
+| 极速模式（Host 侧裁剪投影与历史，默认开启） | 无；精简历史需要客户端主动请求 | 有，可在 Remote 弹窗里手动关闭 |
+| 手机端图片 / 截图显示（工作区内绝对路径） | 仍拒绝绝对路径 | 已放行（仅限工作区 root 内） |
+| 精简历史的图片块与 UI 卡片元数据 | 上游 0.6.11 已保留图片块；UI 卡片的 `view` 仍被丢弃、`meta` / `uiResultMeta` 仍被压成摘要 | 图片块与 UI 卡片元数据（`view`、`meta`、`intelligent-ui.*` 投影）原样保留 |
+| 强制中继（Host 只上报 relay，跳过直连协商） | 仅客户端侧重试策略，无界面开关 | Host 侧开关，即时生效 |
+| 精简历史按事件链裁剪（`LITE_HISTORY_RECORDS = 30`） | 只按条数截断，卡片渲染器拿不到 `turn/start` 或 `tool/call` | 保留 `turn/start` 与 `tool/result` → `tool/call` 配对 |
+| 发布前校验打好的 bundle | 无 | 打包前自动校验，避免把错误产物发到 npm |
+
+### 极速模式（默认开启）
+
+![极速模式开关](fast-mode.png)
+
+Remote 弹窗里「主机」这一行的下方有「省流提速设置」一行：**极速模式**默认开启，可在弹窗里手动关闭；旁边的**强制中继**打开后跳过局域网 / P2P / TURN 协商，直接走 Server 中继。
+
+其余行为与官方 0.6.11 保持一致。上游发布新版本后，本 fork 会跟进同步。
+
 ## 一次连接，随时可用。
 
 从手机、电脑、浏览器继续使用你的 DeepSeek Harness 实例。无论使用哪台设备，都可以回到同一个 Harness 会话。
@@ -38,7 +63,7 @@ Harness 始终运行在工作电脑上，原有的工作区、工具和项目配
 
 已支持 DeepSeek Harness 桌面版，使用最新版本安装即可：
 
-`ds-harness-remote`
+`ds-harness-remote-fast@0.6.11-fast.1`
 
 ## 主要特性
 
@@ -75,10 +100,10 @@ Harness 始终运行在工作电脑上，原有的工作区、工具和项目配
 
 在 DeepSeek Harness Desktop 的 **扩展 / 插件管理** 中，选择从 **npm** 安装，输入包名：
 
-`ds-harness-remote`
+`ds-harness-remote-fast@0.6.11-fast.1`
 
 安装后重启 Desktop。也可使用它的官方 `dsh` 启动器安装：
-`dsh plugin --profile desktop add -w ds-harness-remote`。
+`dsh plugin --profile desktop add -w ds-harness-remote-fast@0.6.11-fast.1`。
 
 DSH 0.2.2 起，npm 安装支持在插件页检查版本和一键更新；热更新失败时由 DSH 尝试恢复旧版。GitHub / 本地 link 安装需先切换到 npm，见[在线更新说明](installation.zh.md#dsh-插件页在线更新)。
 
@@ -311,7 +336,7 @@ DS Bot 是一个基于 DeepSeek Harness（简称 dsh）的 bot 插件，插件�
 
 ## 贡献者
 
-`ds-harness-remote` 由开源社区共同驱动与维护。我们坚信，优秀的基础工具不仅由代码铸就，更由每一位使用它、测试它、修正文档或分享想法的人共同塑造。
+`ds-harness-remote-fast@0.6.11-fast.1` 由开源社区共同驱动与维护。我们坚信，优秀的基础工具不仅由代码铸就，更由每一位使用它、测试它、修正文档或分享想法的人共同塑造。
 
 无论你的技术背景如何，任何形式的参与都同样珍贵：
 
